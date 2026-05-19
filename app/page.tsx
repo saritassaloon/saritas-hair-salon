@@ -13,46 +13,16 @@ import {
 } from "firebase/firestore";
 
 const services = [
-  {
-    name: "Hair Cuts",
-    desc: "Clean and stylish haircuts for women, men, and children.",
-  },
-  {
-    name: "Low Light",
-    desc: "Adds soft depth and natural dimension to your hair color.",
-  },
-  {
-    name: "Color",
-    desc: "Retouch and full color services for a fresh, polished look.",
-  },
-  {
-    name: "Highlight",
-    desc: "Partial and full highlights to brighten your overall style.",
-  },
-  {
-    name: "Perm",
-    desc: "Long-lasting curls, waves, and added texture for your hair.",
-  },
-  {
-    name: "Balayage",
-    desc: "Hand-painted color for a soft, blended, natural finish.",
-  },
-  {
-    name: "Blow Dry",
-    desc: "Smooth, polished blow-dry styling for everyday or events.",
-  },
-  {
-    name: "Updo",
-    desc: "Elegant updos for weddings, parties, and special occasions.",
-  },
-  {
-    name: "Eyebrow Wax",
-    desc: "Clean eyebrow shaping for a neat and defined look.",
-  },
-  {
-    name: "Eyelash Perm",
-    desc: "Natural lash curl enhancement for a lifted eye look.",
-  },
+  { name: "Hair Cuts", desc: "Clean and stylish haircuts for women, men, and children." },
+  { name: "Low Light", desc: "Adds soft depth and natural dimension to your hair color." },
+  { name: "Color", desc: "Retouch and full color services for a fresh, polished look." },
+  { name: "Highlight", desc: "Partial and full highlights to brighten your overall style." },
+  { name: "Perm", desc: "Long-lasting curls, waves, and added texture for your hair." },
+  { name: "Balayage", desc: "Hand-painted color for a soft, blended, natural finish." },
+  { name: "Blow Dry", desc: "Smooth, polished blow-dry styling for everyday or events." },
+  { name: "Updo", desc: "Elegant updos for weddings, parties, and special occasions." },
+  { name: "Eyebrow Wax", desc: "Clean eyebrow shaping for a neat and defined look." },
+  { name: "Eyelash Perm", desc: "Natural lash curl enhancement for a lifted eye look." },
   {
     name: "Hair Extensions",
     desc: "Micro link, beads, and sew-in hair extension services for fuller, longer hair.",
@@ -63,9 +33,17 @@ const services = [
   },
   {
     name: "Professional Beauty Academy",
-    desc: "Advance your career with hands-on professional salon training in hair styling, color, balayage, keratin treatments, and extensions. Contact us for program details and enrollment information.",
+    desc: "Advance your career with hands-on professional salon training in hair styling, color, balayage, keratin treatments, and extensions.",
   },
 ];
+
+const getTodayDate = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 
 const getSlotsByDate = (selectedDate: string) => {
   if (!selectedDate) return [];
@@ -73,9 +51,6 @@ const getSlotsByDate = (selectedDate: string) => {
   const selected = new Date(selectedDate + "T00:00:00");
   const day = selected.getDay();
 
-  // Sunday = 0, Monday = 1, Saturday = 6
-
-  // Monday to Friday
   if (day >= 1 && day <= 5) {
     return [
       "9:30 AM",
@@ -94,7 +69,6 @@ const getSlotsByDate = (selectedDate: string) => {
     ];
   }
 
-  // Saturday and Sunday
   return [
     "9:30 AM",
     "10:00 AM",
@@ -121,10 +95,7 @@ export default function Home() {
   const [submitting, setSubmitting] = useState(false);
 
   const daySlots = getSlotsByDate(date);
-
-const availableSlots = daySlots.filter(
-  (slot) => !bookedSlots.includes(slot)
-);
+  const availableSlots = daySlots.filter((slot) => !bookedSlots.includes(slot));
 
   useEffect(() => {
     const loadBookedSlots = async () => {
@@ -135,12 +106,16 @@ const availableSlots = daySlots.filter(
 
       setLoadingSlots(true);
 
-      const q = query(collection(db, "bookings"), where("date", "==", date));
-      const snapshot = await getDocs(q);
-
-      const slots = snapshot.docs.map((doc) => doc.data().time as string);
-      setBookedSlots(slots);
-      setLoadingSlots(false);
+      try {
+        const q = query(collection(db, "bookings"), where("date", "==", date));
+        const snapshot = await getDocs(q);
+        const slots = snapshot.docs.map((doc) => doc.data().time as string);
+        setBookedSlots(slots);
+      } catch (error) {
+        console.error("Error loading slots:", error);
+      } finally {
+        setLoadingSlots(false);
+      }
     };
 
     loadBookedSlots();
@@ -148,6 +123,11 @@ const availableSlots = daySlots.filter(
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (date < getTodayDate()) {
+      alert("Past dates are not allowed.");
+      return;
+    }
 
     if (!date || !selectedTime) {
       alert("Please select date and time");
@@ -186,7 +166,7 @@ const availableSlots = daySlots.filter(
         });
       });
 
-      await fetch("/api/send-booking-email", {
+      const emailResponse = await fetch("/api/send-booking-email", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -203,6 +183,10 @@ const availableSlots = daySlots.filter(
         }),
       });
 
+      if (!emailResponse.ok) {
+        console.error("Email API failed");
+      }
+
       alert("Appointment request submitted successfully!");
 
       setBookedSlots((prev) => [...prev, selectedTime]);
@@ -210,7 +194,12 @@ const availableSlots = daySlots.filter(
       setDate("");
       form.reset();
     } catch (error) {
-      alert("This time slot is already booked. Please choose another time.");
+      console.error("Booking error:", error);
+      alert(
+        error instanceof Error
+          ? error.message
+          : "There was an error booking your appointment."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -218,44 +207,33 @@ const availableSlots = daySlots.filter(
 
   return (
     <main className="min-h-screen bg-[#fffaf5] text-[#2b1f1a]">
-      {/* NAVBAR */}
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur border-b border-amber-100">
-        <nav className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-          <a href="#" className="font-serif text-2xl font-bold">
+        <nav className="max-w-7xl mx-auto px-4 md:px-6 py-4 flex items-center justify-between gap-4">
+          <a href="#" className="font-serif text-xl md:text-2xl font-bold">
             Sarita’s <span className="text-amber-700">Hair Salon</span>
           </a>
 
           <div className="hidden md:flex items-center gap-8 text-sm font-medium">
-            <a href="#services" className="hover:text-amber-700 transition">
-              Services
-            </a>
-            <a href="#about" className="hover:text-amber-700">
-              About
-            </a>
-            <a href="#booking" className="hover:text-amber-700">
-              Book
-            </a>
-            <a href="#contact" className="hover:text-amber-700">
-              Contact
-            </a>
+            <a href="#services" className="hover:text-amber-700">Services</a>
+            <a href="#about" className="hover:text-amber-700">About</a>
+            <a href="#booking" className="hover:text-amber-700">Book</a>
+            <a href="#contact" className="hover:text-amber-700">Contact</a>
           </div>
 
           <a
             href="#booking"
-            className="bg-[#2b1f1a] text-white px-5 py-2 rounded-full text-sm font-semibold"
+            className="bg-[#2b1f1a] text-white px-4 md:px-5 py-2 rounded-full text-sm font-semibold"
           >
             Book Now
           </a>
         </nav>
       </header>
 
-      {/* HERO */}
       <section className="relative overflow-hidden text-white">
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url('/hero.jpg')" }}
         />
-
         <div className="absolute inset-0 bg-black/60" />
 
         <div className="relative max-w-7xl mx-auto px-6 py-24 grid md:grid-cols-2 gap-12 items-center">
@@ -276,20 +254,12 @@ const availableSlots = daySlots.filter(
             </p>
 
             <div className="mt-8 flex flex-wrap gap-4">
-              <a
-                href="#booking"
-                className="bg-amber-300 text-[#2b1f1a] px-7 py-3 rounded-full font-bold shadow-lg"
-              >
+              <a href="#booking" className="bg-amber-300 text-[#2b1f1a] px-7 py-3 rounded-full font-bold shadow-lg">
                 Book Appointment
               </a>
-
-              <a
-                href="tel:2404785945"
-                className="bg-white text-[#2b1f1a] px-7 py-3 rounded-full font-bold"
-              >
+              <a href="tel:2404785945" className="bg-white text-[#2b1f1a] px-7 py-3 rounded-full font-bold">
                 Call 240-478-5945
               </a>
-
               <a
                 href="https://wa.me/12404785945?text=Hi%20Sarita%E2%80%99s%20Hair%20Salon%2C%20I%20would%20like%20to%20book%20an%20appointment."
                 target="_blank"
@@ -306,32 +276,23 @@ const availableSlots = daySlots.filter(
               <p className="text-amber-700 font-semibold uppercase tracking-widest text-sm">
                 Salon Hours
               </p>
-
               <h2 className="font-serif text-3xl font-bold mt-3">
                 Fresh styles for every occasion
               </h2>
 
               <div className="mt-6 space-y-4 text-sm">
                 <div className="flex justify-between border-b pb-3 gap-4">
-  <span>Monday - Friday</span>
-  <span className="font-semibold text-right">
-    9:30 AM - 12:00 PM
-  </span>
-</div>
-
-<div className="flex justify-between border-b pb-3 gap-4">
-  <span>Mon - Fri Evening</span>
-  <span className="font-semibold text-right">
-    After 4:00 PM by Appointment
-  </span>
-</div>
-
-<div className="flex justify-between border-b pb-3 gap-4">
-  <span>Saturday - Sunday</span>
-  <span className="font-semibold text-right">
-    9:30 AM - 4:00 PM by Appointment
-  </span>
-</div>
+                  <span>Monday - Friday</span>
+                  <span className="font-semibold text-right">9:30 AM - 12:00 PM</span>
+                </div>
+                <div className="flex justify-between border-b pb-3 gap-4">
+                  <span>Mon - Fri Evening</span>
+                  <span className="font-semibold text-right">After 4:00 PM by Appointment</span>
+                </div>
+                <div className="flex justify-between border-b pb-3 gap-4">
+                  <span>Saturday - Sunday</span>
+                  <span className="font-semibold text-right">9:30 AM - 4:00 PM by Appointment</span>
+                </div>
 
                 <div className="pt-3">
                   <p className="font-semibold">📍 733 5th Avenue</p>
@@ -352,23 +313,15 @@ const availableSlots = daySlots.filter(
         </div>
       </section>
 
-      {/* TRUST */}
       <section className="max-w-7xl mx-auto px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-4">
         {["Women", "Men", "Children", "Walk-ins Welcome"].map((item) => (
-          <div
-            key={item}
-            className="bg-white rounded-2xl shadow-sm p-5 text-center font-semibold border border-amber-100"
-          >
+          <div key={item} className="bg-white rounded-2xl shadow-sm p-5 text-center font-semibold border border-amber-100">
             {item}
           </div>
         ))}
       </section>
 
-      {/* ABOUT */}
-      <section
-        id="about"
-        className="max-w-7xl mx-auto px-6 py-16 grid md:grid-cols-2 gap-12 items-center"
-      >
+      <section id="about" className="max-w-7xl mx-auto px-6 py-16 grid md:grid-cols-2 gap-12 items-center">
         <div className="rounded-[2rem] bg-gradient-to-br from-amber-100 to-orange-100 p-10">
           <div className="bg-white rounded-[1.5rem] p-8 shadow">
             <p className="text-6xl">💇‍♀️</p>
@@ -377,9 +330,7 @@ const availableSlots = daySlots.filter(
             </h2>
             <p className="mt-4 text-gray-700 leading-7">
               We focus on clean styling, friendly service, and helping every
-              customer feel comfortable. Whether you need a simple haircut, full
-              color, highlights, or a special occasion updo, we are here to
-              help.
+              customer feel comfortable.
             </p>
           </div>
         </div>
@@ -400,9 +351,7 @@ const availableSlots = daySlots.filter(
               "Convenient New Kensington location",
             ].map((point) => (
               <div key={point} className="flex gap-3 items-start">
-                <span className="bg-amber-200 text-amber-900 rounded-full px-3 py-1">
-                  ✓
-                </span>
+                <span className="bg-amber-200 text-amber-900 rounded-full px-3 py-1">✓</span>
                 <p className="text-gray-700">{point}</p>
               </div>
             ))}
@@ -410,7 +359,6 @@ const availableSlots = daySlots.filter(
         </div>
       </section>
 
-      {/* SERVICES */}
       <section id="services" className="bg-white py-20 px-6">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-12">
@@ -420,31 +368,22 @@ const availableSlots = daySlots.filter(
             <h2 className="font-serif text-4xl md:text-5xl font-bold mt-3">
               Hair, color & beauty services
             </h2>
-            <p className="mt-4 text-gray-600">
-              Choose your service and book your preferred available time.
-            </p>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {services.map((service) => (
-              <div
-                key={service.name}
-                className="group bg-[#fffaf5] border border-amber-100 p-6 rounded-3xl shadow-sm hover:shadow-lg transition"
-              >
+              <div key={service.name} className="bg-[#fffaf5] border border-amber-100 p-6 rounded-3xl shadow-sm">
                 <div className="h-12 w-12 rounded-full bg-amber-200 flex items-center justify-center mb-5">
                   ✨
                 </div>
                 <h3 className="text-xl font-bold">{service.name}</h3>
-                <p className="mt-3 text-gray-600 text-sm leading-6">
-                  {service.desc}
-                </p>
+                <p className="mt-3 text-gray-600 text-sm leading-6">{service.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* BOOKING */}
       <section id="booking" className="py-20 px-6 bg-[#fffaf5]">
         <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-10 items-start">
           <div>
@@ -464,72 +403,31 @@ const availableSlots = daySlots.filter(
 
             <div className="mt-8 bg-white rounded-3xl p-6 shadow border border-amber-100">
               <h3 className="font-bold text-xl">Need help booking?</h3>
-              <p className="mt-2 text-gray-600">
-                Call or message us directly.
-              </p>
+              <p className="mt-2 text-gray-600">Call or message us directly.</p>
 
               <div className="flex flex-wrap gap-4 mt-4">
-                <a
-                  href="tel:+12404785945"
-                  className="bg-[#2a1a14] text-white px-6 py-3 rounded-full font-semibold"
-                >
+                <a href="tel:+12404785945" className="bg-[#2a1a14] text-white px-6 py-3 rounded-full font-semibold">
                   Call
                 </a>
-
-                <a
-                  href="sms:+12404785945"
-                  className="bg-blue-600 text-white px-6 py-3 rounded-full font-semibold"
-                >
+                <a href="sms:+12404785945" className="bg-blue-600 text-white px-6 py-3 rounded-full font-semibold">
                   Text
                 </a>
-
-                <a
-                  href="https://wa.me/12404785945"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-green-500 text-white px-6 py-3 rounded-full font-semibold"
-                >
+                <a href="https://wa.me/12404785945" target="_blank" rel="noopener noreferrer" className="bg-green-500 text-white px-6 py-3 rounded-full font-semibold">
                   WhatsApp
                 </a>
               </div>
             </div>
           </div>
 
-          <form
-            onSubmit={handleSubmit}
-            className="bg-white p-6 md:p-8 rounded-[2rem] shadow-xl border border-amber-100 space-y-4"
-          >
+          <form onSubmit={handleSubmit} className="bg-white p-6 md:p-8 rounded-[2rem] shadow-xl border border-amber-100 space-y-4">
             <div className="grid md:grid-cols-2 gap-4">
-              <input
-                name="name"
-                type="text"
-                placeholder="Your Name"
-                className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300"
-                required
-              />
-
-              <input
-                name="phone"
-                type="tel"
-                placeholder="Phone Number"
-                className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300"
-                required
-              />
+              <input name="name" type="text" placeholder="Your Name" className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a]" required />
+              <input name="phone" type="tel" placeholder="Phone Number" className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a]" required />
             </div>
 
-            <input
-              name="email"
-              type="email"
-              placeholder="Email Address"
-              className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300"
-              required
-            />
+            <input name="email" type="email" placeholder="Email Address" className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a]" required />
 
-            <select
-              name="service"
-              className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300"
-              required
-            >
+            <select name="service" className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a]" required>
               <option value="">Select Service</option>
               {services.map((service) => (
                 <option key={service.name}>{service.name}</option>
@@ -537,21 +435,29 @@ const availableSlots = daySlots.filter(
             </select>
 
             <input
+              name="date"
               type="date"
-              className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300"
+              className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a] min-h-[58px] appearance-auto"
               required
               value={date}
-              min={new Date().toISOString().split("T")[0]}
+              min={getTodayDate()}
               onChange={(e) => {
-                setDate(e.target.value);
+                const selectedDate = e.target.value;
+
+                if (selectedDate < getTodayDate()) {
+                  alert("Please select today or a future date.");
+                  setDate("");
+                  setSelectedTime("");
+                  return;
+                }
+
+                setDate(selectedDate);
                 setSelectedTime("");
               }}
             />
 
             {loadingSlots && (
-              <p className="text-center text-gray-600">
-                Loading available slots...
-              </p>
+              <p className="text-center text-gray-600">Loading available slots...</p>
             )}
 
             {date && !loadingSlots && (
@@ -589,12 +495,7 @@ const availableSlots = daySlots.filter(
               </p>
             )}
 
-            <textarea
-              name="message"
-              placeholder="Message / Notes"
-              className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300"
-              rows={4}
-            />
+            <textarea name="message" placeholder="Message / Notes" className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a]" rows={4} />
 
             <button
               type="submit"
@@ -611,55 +512,31 @@ const availableSlots = daySlots.filter(
             <p className="text-xs text-center text-gray-500">
               After submission, the salon will contact you to confirm.
             </p>
-
             <p className="text-xs text-center text-gray-500">
-              Your information is used only to contact you about your
-              appointment.
+              Your information is used only to contact you about your appointment.
             </p>
           </form>
         </div>
       </section>
 
-      {/* GOOGLE REVIEWS */}
       <section className="bg-white py-20 px-6">
         <div className="max-w-7xl mx-auto text-center">
           <p className="text-amber-700 font-semibold uppercase tracking-widest text-sm">
             Customer Reviews
           </p>
-
           <h2 className="font-serif text-4xl md:text-5xl font-bold mt-3">
             Loved by local customers
           </h2>
 
-          <p className="mt-4 text-gray-600">
-            See what customers say about Sarita’s Hair Salon.
-          </p>
-
           <div className="mt-10 grid md:grid-cols-3 gap-6">
             {[
-              {
-                name: "Maria S.",
-                review:
-                  "Very friendly service and a beautiful haircut. I felt comfortable and taken care of.",
-              },
-              {
-                name: "Jessica R.",
-                review:
-                  "Great color work and attention to detail. The salon is clean and welcoming.",
-              },
-              {
-                name: "Anita P.",
-                review:
-                  "Easy booking and excellent service. I would definitely come back again.",
-              },
-            ].map((item) => (
-              <div
-                key={item.name}
-                className="bg-[#fffaf5] border border-amber-100 rounded-3xl p-6 shadow-sm text-left"
-              >
+              "Very friendly service and a beautiful haircut.",
+              "Great color work and attention to detail.",
+              "Easy booking and excellent service.",
+            ].map((review, index) => (
+              <div key={index} className="bg-[#fffaf5] border border-amber-100 rounded-3xl p-6 shadow-sm text-left">
                 <div className="text-amber-500 text-xl mb-3">★★★★★</div>
-                <p className="text-gray-700 leading-7">“{item.review}”</p>
-                <p className="mt-5 font-bold">{item.name}</p>
+                <p className="text-gray-700 leading-7">“{review}”</p>
               </div>
             ))}
           </div>
@@ -675,7 +552,6 @@ const availableSlots = daySlots.filter(
         </div>
       </section>
 
-      {/* CONTACT */}
       <section id="contact" className="bg-[#2b1f1a] text-white py-20 px-6">
         <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8">
           <div>
@@ -683,8 +559,7 @@ const availableSlots = daySlots.filter(
               Visit Sarita’s Hair Salon
             </h2>
             <p className="mt-4 text-amber-50">
-              We are happy to help you with your next haircut, color, or beauty
-              service.
+              We are happy to help you with your next haircut, color, or beauty service.
             </p>
           </div>
 
@@ -698,9 +573,7 @@ const availableSlots = daySlots.filter(
           <div className="bg-white/10 rounded-3xl p-6">
             <h3 className="font-bold text-xl">Quick Links</h3>
             <div className="mt-4 flex flex-col gap-2">
-              <a href="#booking" className="text-amber-200">
-                Book Appointment
-              </a>
+              <a href="#booking" className="text-amber-200">Book Appointment</a>
               <a
                 href="https://www.google.com/maps/search/?api=1&query=733+5th+Avenue+New+Kensington+PA+15068"
                 target="_blank"
