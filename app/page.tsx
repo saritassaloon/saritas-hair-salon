@@ -462,8 +462,6 @@ export default function Home() {
     className="w-full p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a] text-base min-h-[60px]"
     style={{
       colorScheme: "light",
-      WebkitAppearance: "auto",
-      appearance: "auto",
     }}
   />
 
