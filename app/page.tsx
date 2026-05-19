@@ -434,27 +434,45 @@ export default function Home() {
               ))}
             </select>
 
-            <input
-              name="date"
-              type="date"
-              className="w-full p-4 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a] min-h-[58px] appearance-auto"
-              required
-              value={date}
-              min={getTodayDate()}
-              onChange={(e) => {
-                const selectedDate = e.target.value;
+            {/* DATE FIELD */}
+<div className="w-full">
+  <label className="block text-sm font-semibold text-[#2b1f1a] mb-2">
+    Select Appointment Date
+  </label>
 
-                if (selectedDate < getTodayDate()) {
-                  alert("Please select today or a future date.");
-                  setDate("");
-                  setSelectedTime("");
-                  return;
-                }
+  <input
+    name="date"
+    type="date"
+    required
+    value={date}
+    min={getTodayDate()}
+    onChange={(e) => {
+      const selectedDate = e.target.value;
 
-                setDate(selectedDate);
-                setSelectedTime("");
-              }}
-            />
+      if (selectedDate < getTodayDate()) {
+        alert("Please select today or a future date.");
+        setDate("");
+        setSelectedTime("");
+        return;
+      }
+
+      setDate(selectedDate);
+      setSelectedTime("");
+    }}
+    className="w-full p-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white text-[#2b1f1a] text-base min-h-[60px]"
+    style={{
+      colorScheme: "light",
+      WebkitAppearance: "auto",
+      appearance: "auto",
+    }}
+  />
+
+  {!date && (
+    <p className="text-xs text-gray-500 mt-2">
+      Tap above to choose an appointment date.
+    </p>
+  )}
+</div>
 
             {loadingSlots && (
               <p className="text-center text-gray-600">Loading available slots...</p>
